@@ -293,14 +293,24 @@ def test_the_engine_accepts_the_local_model(engine):
     assert engine(WINDOW + "out = window('ghost-tool:latest', 'ollama-local')", home=home) == 65536
 
 
+LABEL = ("from hermes_cli.models import GHOST_ROUTE, provider_label\nfrom hermes_cli.config import load_config\n"
+         "def label(provider):\n"
+         "    GHOST_ROUTE.set((load_config()['providers'].get(provider) or {}).get('base_url'))\n"
+         "    return provider_label('custom')\n")
+
+
 def test_errors_say_who_refused(engine):
-    """The engine calls an endpoint it doesn't know "custom". ghost's are DreamFort, and the local model's Ollama."""
-    out = engine("import os\nfrom agent.turn_failure_copy import provider_label_for\nout = []\n"
-                 "for p in ('opengradient', 'ollama-local'):\n"
-                 "    os.environ['HERMES_INFERENCE_PROVIDER'] = p\n"
-                 "    out.append(provider_label_for('custom'))\n"
-                 "out.append(provider_label_for('openrouter'))")
-    assert out == ["DreamFort", "Ollama", "OpenRouter"]
+    """The engine calls an endpoint it doesn't know "custom". A chat that goes to the bridge is DreamFort's."""
+    out = engine(LABEL + "import inspect, agent.conversation_loop as loop\n"
+                 "out = [label('opengradient'), provider_label('openrouter'), 'GHOST_ROUTE.set' in inspect.getsource(loop.run_conversation)]\n"
+                 "GHOST_ROUTE.set('http://127.0.0.1:9/v1')\nout.append(provider_label('custom'))")
+    assert out == ["DreamFort", "OpenRouter", True, "custom"]
+
+
+def test_the_local_models_errors_say_ollama(engine):
+    home = engine.home.parent / "local"
+    _write_profile(home, "--local-model", "ghost-tool:latest")
+    assert engine(LABEL + "out = [label('ollama-local'), label('opengradient')]", home=home) == ["Ollama", "DreamFort"]
 
 
 def test_model_picker_offers_what_the_bridge_serves(engine):
