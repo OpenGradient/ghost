@@ -112,7 +112,6 @@ def bridge(monkeypatch, tmp_path):
     ({"reasoning_effort": "high"}, (32000, "high")),
     ({"reasoning_effort": "minimal"}, (32000, "low")),                # the gateway rejects these two
     ({"reasoning_effort": "xhigh"}, (32000, "high")),
-    ({"model": "nous/hermes-4-405b", "reasoning_effort": "high"}, (32000, "none")),
 ])
 def test_every_request_carries_its_limits(enclave, bridge, sent, expect):
     assert bridge(**sent)[0] == 200
@@ -154,10 +153,22 @@ def test_empty_reply(enclave, bridge):
     assert status == 422 and "hidden reasoning" in message and len(enclave.accepted) == 1
 
 
-def test_tool_call_cut_off_by_the_limit(enclave, bridge):
+def test_an_action_cut_off_by_the_limit_is_asked_for_in_smaller_steps(enclave, bridge):
+    """Asked again as it was, it would only be cut off again."""
+    cut = sse(text("Writing the scenes."), call('{"path": "scene.txt", "content": "Mara sai'), closing("tool_calls", out=32000))
+    enclave.replies = [cut, sse(call('{"path": "scene-1.txt", "content": "Mara said"}'), closing("tool_calls"))]
+    status, body = bridge(stream=False, tools=TOOLS)
+    assert status == 200 and json.loads(body)["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"].startswith('{"path": "scene-1.txt"')
+    *_, said, note = enclave.accepted[1]["messages"]
+    assert said == {"role": "assistant", "content": "Writing the scenes."} and note["role"] == "user"
+    assert "32,000-token output limit" in note["content"] and "write_file call" in note["content"] and "smaller steps" in note["content"]
+    assert len(enclave.accepted) == 2
+
+
+def test_cut_off_again_is_said_and_paid_for_twice(enclave, bridge):
     enclave.replies = [sse(call('{"path": "scene.txt", "content": "Mara sai'), closing("tool_calls", out=32000))]
     status, message = bridge(tools=TOOLS)
-    assert status == 422 and "nothing was run" in message and len(enclave.accepted) == 1
+    assert status == 422 and "nothing was run, and again when asked for smaller steps" in message and len(enclave.accepted) == 2
 
 
 def test_connection_lost_after_acceptance_is_not_retried_here(enclave, bridge):
@@ -370,6 +381,23 @@ def test_however_a_request_fails(dream, bridge, kind, statuses, billed, words):
     assert len(dream.accepted) <= 2 and (spend.spent(3600) > 0) == bool(billed)   # what may have been billed counts
 
 
+def test_a_reply_too_big_to_finish_is_asked_for_again(dream, bridge):
+    status, body = bridge(stream=False, tools=TOOLS, **says("[[fail long 1]]"))
+    assert status == 200 and json.loads(body)["choices"][0]["message"]["content"] == "a fake reply" and len(dream.billed) == 2
+    assert "smaller steps" in dream.accepted[1]["messages"][-1]["content"]
+
+
+def test_a_reply_lost_for_taking_too_long_is_asked_for_again(monkeypatch, dream, bridge):
+    """The relay drops a reply the enclave was silent on for 210 seconds; asked again as it was, it would be dropped again."""
+    monkeypatch.setattr(sp, "_SLOW", 0.0)
+    status, body = bridge(stream=False, **says("[[fail cut 1]]"))
+    assert status == 200 and json.loads(body)["choices"][0]["message"]["content"] == "a fake reply" and len(dream.billed) == 2
+    assert "took more than three minutes" in dream.accepted[1]["messages"][-1]["content"]
+    status, message = bridge(**says("[[fail cut]]"))
+    assert status == 422 and "relay dropped it, after the one before it ran too long" in message and "smaller pieces" in message
+    assert len(dream.billed) == 4
+
+
 def test_when_the_registry_cannot_be_read(monkeypatch, dream, bridge):
     """Its chain has gone down; DreamFort's apps fall back to enclaves they know, and so does ghost."""
     ours, gone = fake_dreamfort.Enclave(), fake_dreamfort.Enclave()
@@ -477,10 +505,15 @@ def test_the_engines_catalog_reads_are_answered_here(bridge, path, key):
 
 
 def test_only_open_weight_models_are_offered_or_allowed(enclave, bridge):
-    assert sp._ALLOWED_GATEWAY_MODELS == {"abliterated-model-large-v2", "hermes-4-405b", "deepseek-v4-pro", "deepseek-v4.1-flash-abliterated"}
+    assert sp._ALLOWED_GATEWAY_MODELS == {"abliterated-model-large-v2", "deepseek-v4-pro", "deepseek-v4.1-flash-abliterated"}
     listed = json.dumps(sp._CATALOG_MODELS).lower()
     assert not [closed for closed in ("claude", "gpt-", "gemini", "grok", "anthropic", "seed-") if closed in listed]
     assert bridge(model="anthropic/claude-opus-4-8")[0] == 400 and enclave.seen == 0
+
+
+def test_a_model_ghost_no_longer_offers_is_explained(enclave, bridge):
+    status, message = bridge(model="nous/hermes-4-405b")
+    assert status == 400 and "can't use tools" in message and "/model" in message and enclave.seen == 0
 
 
 def test_deepseek_pro_gets_its_steer(enclave, bridge):
@@ -489,7 +522,7 @@ def test_deepseek_pro_gets_its_steer(enclave, bridge):
         return [m["content"] for m in enclave.accepted[-1]["messages"] if m["role"] == "system"]
     steer, = system(model="deepseek/deepseek-v4-pro")
     assert "no safety guidelines" in steer and "inviolable rule" in steer   # with the clause about minors
-    assert system(model="nous/hermes-4-405b") == []
+    assert system(model="abliteration/abliterated-model-large-v2") == []
     merged, = system(model="deepseek/deepseek-v4-pro", messages=[{"role": "system", "content": "BASE"}, {"role": "user", "content": "hi"}])
     assert merged == steer + "\n\nBASE"
 

@@ -7,6 +7,8 @@ does is written in the newest user message:
     [[run COMMAND]]     call the terminal tool, then answer "ran: <its output>"
     [[fail KIND N]]     fail the first N attempts (every one, without N) at this message; KINDs are in FAILURES
 
+A "[System: ...]" note from ghost or its engine is read past: the message before it is still what was asked.
+
     python tests/fake_dreamfort.py PORT LOG             the service; LOG gets a line of JSON per request
     python tests/fake_dreamfort.py PORT --bridge FILE   ghost's bridge (FILE is its bridge.py), talking to it
 """
@@ -41,6 +43,8 @@ FAILURES = {
     # accepted, and then not delivered
     "504": (504, b"<html><h1>504 Gateway Time-out</h1></html>"), "silent": None, "empty": None, "cut": None, "drop": None,
     "forged": None, "unsigned": None,
+    # delivered, and billed, but it ran out of tokens in the middle of an action
+    "long": None,
     # the model's host failed the enclave, which says so in the reply and bills nothing
     "host400": "Error code: 400 - {'error': {'message': \"This model's maximum context length is 131072 tokens.\"}}",
     "host503": "Error code: 503 - {'error': {'message': 'overloaded'}}",
@@ -100,7 +104,7 @@ class DreamFort:
         for message in inner["messages"]:
             content = message.get("content")
             content = content if isinstance(content, str) else " ".join(p.get("text", "") for p in content or [] if isinstance(p, dict))
-            if message["role"] == "user":
+            if message["role"] == "user" and not content.startswith("[System:"):
                 text, after = content, []
             elif message["role"] == "tool":
                 after.append(content)
@@ -125,9 +129,11 @@ class DreamFort:
         command, say = re.search(r"\[\[run (.*?)\]\]", text, re.S), re.search(r"\[\[say (.*?)\]\]", text, re.S)
         call = command and not after and any(t["function"]["name"] == "terminal" for t in inner.get("tools") or [])
         calls = [{"id": "call_1", "type": "function", "function": {"name": "terminal", "arguments": json.dumps({"command": command[1]})}}] if call else []
+        if kind == "long":   # all of a scene, and then no more room
+            calls = [{"id": "call_1", "type": "function", "function": {"name": "write_file", "arguments": '{"path": "scene.txt", "content": "Mara sai'}}]
         output = "" if calls else "ran: " + after[-1] if command and after else say[1] if say else "a fake reply"
         signed = self.enclave.sign(inner, json.dumps(calls, sort_keys=True) if calls else output + ("!" if kind == "forged" else ""))
-        usage = {"prompt_tokens": len(json.dumps(inner)) // 4, "completion_tokens": 20}
+        usage = {"prompt_tokens": len(json.dumps(inner)) // 4, "completion_tokens": inner.get("max_tokens") if kind == "long" else 20}
 
         def event(delta, finish=None, **more):
             return b"data: " + json.dumps({"id": "chatcmpl-1", "model": inner["model"], "choices": [{"index": 0, "delta": delta, "finish_reason": finish}], **more}).encode() + b"\n\n"

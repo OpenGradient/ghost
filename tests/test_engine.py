@@ -282,8 +282,8 @@ def test_context_windows(engine, profile):
     """Hosted models keep their full window, and compression can read all of it (with a smaller window the
     engine shrinks the chat's to match)."""
     out = engine(WINDOW + f"out = [window({profile['model']['default']!r}, 'opengradient'),"
-                 f" window({profile['auxiliary']['compression']['model']!r}, 'opengradient'), window('nous/hermes-4-405b', 'opengradient')]")
-    assert out == [1048576, 1048576, 131072]
+                 f" window({profile['auxiliary']['compression']['model']!r}, 'opengradient'), window('deepseek/deepseek-v4-pro', 'opengradient')]")
+    assert out == [1048576, 1048576, 1048576]
 
 
 def test_the_engine_accepts_the_local_model(engine):
