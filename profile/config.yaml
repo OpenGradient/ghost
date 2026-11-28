@@ -23,9 +23,6 @@ providers:
     api_key: __BRIDGE_TOKEN__
     default_model: abliteration/abliterated-model-large-v2
     context_length: 1048576
-    models:   # smaller windows than the 1M above
-      nous/hermes-4-405b:
-        context_length: 131072
   ollama-local:
     base_url: http://localhost:11434/v1
     api_key: ollama
@@ -43,7 +40,6 @@ agent:
   # The bridge hands a reply over whole, so a long one is a long silence. Asking again would only pay again.
   local_stream_stale_timeout: 3600
   service_tier: fast
-  task_completion_guidance: false
   environment_probe: false
   # Vendor-hosted connectors (Gmail, Linear, Notion, ...) would mint a vendor identity on first use.
   disabled_toolsets:

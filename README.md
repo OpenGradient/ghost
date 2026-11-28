@@ -85,7 +85,7 @@ An update keeps the settings you changed in `~/.ghost/profiles/uncensored/config
 
 **The Problem.** Frontier models refuse, moralize, and water answers down. You ask something direct, security research, something adult, something dual-use, something merely uncomfortable, and you get a disclaimer and a redirect to "safer alternatives."
 
-**The Fix.** ghost only connects **open-weight, unrestricted models** (Abliterated Large v2 by default, with its refusals removed from the weights; plus DeepSeek V4 Pro and Hermes 4 405B, steered), so the default answers in full with no sermon. Closed, refusing models (Claude, GPT, Gemini, Grok) aren't offered, and the gateway rejects anything off the list. It treats you as a competent adult, but it isn't an edgelord either: it won't volunteer illegal or shock content, it just won't refuse you.
+**The Fix.** ghost only connects **open-weight, unrestricted models** (Abliterated Large v2 by default and DeepSeek V4.1 Flash Abliterated, with their refusals removed from the weights; plus DeepSeek V4 Pro, steered), so the default answers in full with no sermon. Closed, refusing models (Claude, GPT, Gemini, Grok) aren't offered, and the gateway rejects anything off the list. It treats you as a competent adult, but it isn't an edgelord either: it won't volunteer illegal or shock content, it just won't refuse you.
 
 ### Problem #2: The Provider Knows It's You
 
@@ -120,7 +120,6 @@ Switch with `/model`, all open-weight, nothing closed or refusing:
 | `abliteration/abliterated-model-large-v2` **(default)** | Uncensored by abliteration, with refusals removed from the weights rather than steered past. 1M context; built for authorized offensive-security, red-team and long-horizon agent work. |
 | `deepseek/deepseek-v4-pro` | Strongest open reasoning + coding model; uncensored via ghost's steer. |
 | `abliteration/deepseek-v4.1-flash-abliterated` | Fast and far cheaper ($0.41 / $1.62 per million tokens in / out, against the default's $4.05 / $6.75), reads images, 1M context, and the one whose host runs in TEEs too. Runs ghost's auxiliary tasks (titles, compression, etc.). |
-| `nous/hermes-4-405b` | Flagship uncensored open model, the most steerable. |
 | local (opt-in) | Abliterated 7B / 32B via `GHOST_LOCAL`, fully offline, zero egress. |
 
 ## How the private path works
@@ -139,15 +138,16 @@ ghost engine
 | The enclave | **No** | Yes, inside attested hardware |
 | The model's host | **No** | Yes |
 
-The model's host is NEAR AI for DeepSeek V4.1 Flash Abliterated (served from TEEs as well), abliteration.ai for Abliterated Large v2, Together for DeepSeek V4 Pro, and the cheapest host on OpenRouter for Hermes 4 405B. They get the text and nothing else: no account, no IP, no header of yours, and ghost leaves your user name out of what it tells the model about your machine. What's *in* the text is still in the text: a prompt that names you names you, and so does a file or a command's output that the agent reads for you. When that isn't good enough, `ghost --local` sends it nowhere.
+The model's host is NEAR AI for DeepSeek V4.1 Flash Abliterated (served from TEEs as well), abliteration.ai for Abliterated Large v2, and Together for DeepSeek V4 Pro. They get the text and nothing else: no account, no IP, no header of yours, and ghost leaves your user name out of what it tells the model about your machine. What's *in* the text is still in the text: a prompt that names you names you, and so does a file or a command's output that the agent reads for you. When that isn't good enough, `ghost --local` sends it nowhere.
 
 The agent's own web searches, page fetches and browser go out from your machine like any browser's, not through the enclave. Searches ask DuckDuckGo, then Brave, Startpage, Mojeek, Yahoo and Google until one answers.
 
 ## Honest limits
 
-- **Hosted models cost credits.** `ghost usage` shows what you've spent. There is no spending limit by default; `ghost budget 20` makes ghost pause itself after $20 in an hour so nothing runs away with your balance, and `ghost budget off` lifts it again. What comes back unusable is reported, not paid for again: at most one retry, when the connection broke. Leaving a chat stops it: close the window, press Ctrl-C or kill ghost mid-task, and nothing more is sent or paid for.
+- **Hosted models cost credits.** `ghost usage` shows what you've spent. There is no spending limit by default; `ghost budget 20` makes ghost pause itself after $20 in an hour so nothing runs away with your balance, and `ghost budget off` lifts it again. What comes back unusable is reported, not paid for again: at most one more try, when the connection broke or the reply ran too long. Leaving a chat stops it: close the window, press Ctrl-C or kill ghost mid-task, and nothing more is sent or paid for.
 - **Chats don't stay.** A chat is deleted a day after it ends, along with what you typed. To keep them, set `sessions.auto_prune: false` in `~/.ghost/profiles/uncensored/config.yaml`.
 - **Your keys stay yours.** Keys for other vendors in your environment (OpenAI, OpenRouter, ...) are kept from the engine, so nothing goes to them by surprise. Put one in `~/.ghost/profiles/uncensored/.env` to use it on purpose.
+- **A step gets three and a half minutes.** DreamFort's relay drops a reply when the enclave has sent nothing for 210 seconds, and nothing is sent while the model thinks. When a reply is lost that way, or runs out of room in the middle of an action, ghost tells the model and asks once more, for the work in smaller steps.
 - **Replies arrive whole.** The signature covers the complete reply, so ghost shows it once it's verified rather than word by word.
 - **The local model is opt-in and weaker.** Off by default (`GHOST_LOCAL`); it's a much smaller model, and it shows in long agentic work.
 - **It asks before it deletes.** Commands that delete folders, overwrite system files and the like wait for your OK; `--yolo` turns that off.

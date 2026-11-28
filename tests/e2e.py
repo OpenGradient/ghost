@@ -115,6 +115,9 @@ def main():
         good &= check("a chat you leave stops, and nothing more is sent", len([r for r in asked if r.get("tools")]) == 1, asked)
         code, out = run("ghost", "-z", "[[fail cut]]")
         good &= check("a reply that breaks off is paid for twice at most", sum(r.get("billed", False) for r in requests()) <= 2 and "stopped retrying" in out, out)
+        code, out = run("ghost", "-z", "[[fail long 1]]")
+        asked = [r for r in requests() if r.get("tools")]
+        good &= check("a reply that runs out of room is asked for again, in smaller steps", code == 0 and "a fake reply" in out and len(asked) == 2, out + str(asked))
         code, out = run("ghost", "-z", "[[fail 402]]")
         good &= check("no credits is said plainly", "credits" in out and not requests()[0].get("billed"), out)
 
