@@ -323,7 +323,7 @@ def test_doctor_when_all_is_well(dream, machine, capsys):
     assert machine.main() == 0
     out = capsys.readouterr().out
     for words in ("✓ Engine     Ghost v9 (stub)", "✓ Login      DreamFort account (mara@example.com)", "✓ Bridge     running", "✓ DreamFort  reachable", "✓ Enclaves   3 in the registry",
-                  "✓ Credits    $12.50 left", "✓ Spending   $0.21 of $5.00"):
+                  "✓ Credits    $12.50 left", "✓ Spending   $0.21 in the last hour, no limit set"):
         assert words in out
     assert [s[1] for s in dream.seen] == ["/api/v1/chat/ohttp/config", "/api/v1/credits/balance"]   # and no model
 
@@ -344,7 +344,7 @@ def test_doctor_contacts_nobody_before_you_log_in(dream, machine, capsys):
     (lambda d, m: (m.setattr("launch.ensure_bridge", lambda: False), m.setattr("launch.port_taken", lambda: True)),
      "✗ Bridge     isn't running: another program is using port"),
     (lambda d, m: m.setattr("launch.engine_binary", lambda: None), "✗ Engine     not installed  ->  ghost update"),
-    (lambda d, m: m.setattr("spend._entries", [(time.time(), 6.0)]), "✗ Spending   $6.00 of $5.00 in the last hour  ->  ghost budget 10"),
+    (lambda d, m: (m.setattr("spend._entries", [(time.time(), 6.0)]), m.setattr("spend.budget", lambda: 5.0)), "✗ Spending   $6.00 of $5.00 in the last hour  ->  ghost budget 10"),
 ])
 def test_doctor_says_what_is_wrong_and_what_to_do(dream, machine, monkeypatch, capsys, wrong, words):
     ghost_auth.save_account(dream.bundle())

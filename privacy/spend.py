@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """What ghost has spent on hosted models, and the limit that stops a runaway.
 
-The bridge records what DreamFort charges for every reply (with the model and token counts, never content) and refuses new requests once the last hour's total passes the budget.
+The bridge records what DreamFort charges for every reply (with the model and token counts, never content) and refuses new requests once the last hour's total passes the budget, if you set one (there is none by default).
 
     ghost usage            what you've spent
     ghost budget           show the hourly limit
-    ghost budget 20        change it (dollars per hour)
-    ghost budget off       no limit
+    ghost budget 20        set it (dollars per hour)
+    ghost budget off       no limit (the default)
 """
 import json
 import os
@@ -18,7 +18,7 @@ from pathlib import Path
 DIR = Path(os.environ.get("GHOST_HOME") or Path.home() / ".ghost") / "privacy"
 LEDGER = DIR / "spend.jsonl"
 BUDGET_FILE = DIR / "budget"
-DEFAULT_BUDGET = 5.0
+DEFAULT_BUDGET = None   # no limit until you set one
 HOUR, DAY = 3600, 86400
 KEEP = 31 * DAY
 

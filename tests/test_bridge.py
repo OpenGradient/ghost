@@ -502,10 +502,16 @@ def test_spend_is_recorded_from_the_reply(enclave, bridge):
     assert json.loads(spend.LEDGER.read_text())["usd"] == 0.3375 and "rewrite" not in spend.LEDGER.read_text()
 
 
+def test_no_budget_by_default(enclave, bridge):
+    enclave.replies = [sse(text("hi"), closing(cost="6.0"))]
+    assert [bridge()[0] for _ in range(3)] == [200, 200, 200] and spend.budget() is None
+
+
 def test_budget_stops_a_runaway(enclave, bridge):
     enclave.replies = [sse(text("hi"), closing(cost="2.0"))]
+    spend.BUDGET_FILE.write_text("5")
     statuses = [bridge()[0] for _ in range(4)]
-    assert statuses == [200, 200, 422, 422] and len(enclave.accepted) == 2   # $5 default, checked before each
+    assert statuses == [200, 200, 422, 422] and len(enclave.accepted) == 2   # checked before each
     assert "ghost paused: $5.40" in bridge()[1]
 
 
@@ -525,13 +531,14 @@ def test_lost_replies_count_towards_the_budget(enclave, bridge):
 
 def test_budget_survives_a_restart(monkeypatch, enclave, bridge):
     enclave.replies = [sse(text("hi"), closing(cost="9.0"))]
+    spend.BUDGET_FILE.write_text("5")
     bridge()
     monkeypatch.setattr(spend, "_entries", None)
     assert bridge()[0] == 422
 
 
 @pytest.mark.parametrize("argv, code, words", [
-    (["budget"], 0, "$5.00 per hour"), (["budget", "20"], 0, "$20.00 per hour"), (["budget", "off"], 0, "no limit"),
+    (["budget"], 0, "no limit"), (["budget", "20"], 0, "$20.00 per hour"), (["budget", "off"], 0, "no limit"),
     (["budget", "-3"], 2, ""), (["usage"], 0, "Last hour"),
 ])
 def test_usage_commands(bridge, capsys, argv, code, words):

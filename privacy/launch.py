@@ -102,7 +102,7 @@ def local_fallback(config):
 
 
 def pin_route():
-    """A token refresh can put a Nous login's own inference route back; keep it on the bridge."""
+    """A token refresh can put an engine login's own inference route back; keep it on the bridge."""
     path, bridge = PROFILE / "auth.json", f"http://127.0.0.1:{PORT}/v1"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

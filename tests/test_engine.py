@@ -426,4 +426,12 @@ def test_locales_parse_and_are_debranded(engine):
 
 def test_startup_tips_skip_closed_models(engine):
     out = engine("from hermes_cli.tips import get_random_tip\nout = [get_random_tip() for _ in range(400)]")
-    assert out and not [t for t in out if re.search(r"(?i)nous|sonnet|gpt-|gemini|openrouter", t)]
+    assert out and not [t for t in out if re.search(r"(?i)nous|opengradient|portal|sonnet|gpt-|gemini|openrouter", t)]
+
+
+def test_accounts_are_opengradient_ones(engine):
+    out = engine("from hermes_cli.anon_sign_in import UPGRADE_START\nfrom agent.i18n import t\n"
+                 "out = [UPGRADE_START, t('slash.login.description'), t('gateway.credits.not_logged_in')]")
+    assert out[0] == "Sign in with an OpenGradient account to unlock more models and tools."
+    assert out[1].startswith("Sign in with an OpenGradient account") and "OpenGradient" in out[2]
+    assert "Nous" not in "".join(out)

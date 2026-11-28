@@ -49,6 +49,15 @@ SUBS = [
     # The label after the model name in the startup banner (the model is served by OpenGradient).
     ('_dim_sep("Nous Research")', '_dim_sep("OpenGradient")'),
     ("[/] [dim {dim_color}]- Nous Research[/]", "[/] [dim {dim_color}]- OpenGradient[/]"),
+    ("const TAG_TINY = 'Nous Research'", "const TAG_TINY = 'OpenGradient'"),
+    ("<Text color={t.color.muted}> · Nous Research</Text>", "<Text color={t.color.muted}> · OpenGradient</Text>"),
+    ("tagFull: 'Nous Research · Messenger of the Digital Gods'", "tagFull: 'OpenGradient'"),
+    # Your account is an OpenGradient one, not Nous Research's: every sign-in, balance, credit and plan line
+    # says so (see ACCOUNT below for the rest). "Nous Research" stays where it names upstream's authors or a path.
+    ("Nous Portal", "OpenGradient"),
+    ("allow Nous Research to charge", "allow OpenGradient to charge"),
+    ("authorize Nous Research to charge", "authorize OpenGradient to charge"),
+    ("Nous Research Hermes 3 & 4 models", "Hermes 3 & 4 models"),
     # What the model reads about its own runtime.
     ("Active Hermes profile", "Active Ghost profile"),
     ("# Hermes runtime environment", "# Ghost runtime environment"),
@@ -92,6 +101,13 @@ SUBS = [
     ("Run 'hermes doctor'", "Run 'ghost doctor'"),
     ("Run 'hermes setup'", "Run 'ghost setup'"),
 ]
+
+# "Nous <account word>" -> "OpenGradient <account word>", in code and every locale. Only before these words, so the
+# French "Nous" (we) and identifiers like `NousPortalAccountInfo` are left alone.
+ACCOUNT = re.compile(r"\bNous(?= (?:portal|accounts?|balance|credits?|plan|[Ss]ubscription|sign-ins?|login|OAuth|auth"
+                     r"|free|inference|service|support|identity|credentials?|token|billing|welcome)\b)")
+# ...which leaves "a OpenGradient account" in English (only: the Spanish and Portuguese "a" is "to").
+AN = re.compile(r"\b([Aa]) (?=OpenGradient\b)")
 
 # Commands the engine tells you to run (`hermes gateway install`, ...), but only where they are display
 # text -- a line that prints, or an indented example -- since elsewhere the words identify processes.
@@ -290,7 +306,7 @@ CODE_PATCHES = [
     ("hermes_cli/tips.py",
      r"    keys = tip_keys\(\)\n",
      "    import re as _re\n"
-     '    _skip = _re.compile(r"nous|portal|subscription|sonnet|opus|claude|gpt-|gemini|grok|openrouter", _re.I)\n'
+     '    _skip = _re.compile(r"nous|opengradient|portal|subscription|sonnet|opus|claude|gpt-|gemini|grok|openrouter", _re.I)\n'
      "    keys = [k for k in tip_keys() if not _skip.search(t(k, lang=DEFAULT_LANGUAGE))]  @NOTE\n",
      "open-weight only"),
     # -- leaving a chat stops it. Upstream lets a turn run on for a viewer that closed, was killed or lost its terminal,
@@ -427,6 +443,9 @@ for dp, dirs, fs in os.walk(ROOT):
             if a in s:
                 subs += s.count(a)
                 s = s.replace(a, b)
+        s, n = ACCOUNT.subn("OpenGradient", s)
+        s = AN.sub(r"\1n ", s)
+        subs += n
         if f.endswith(".py"):
             lines = s.split("\n")
             for i, line in enumerate(lines):
@@ -451,9 +470,11 @@ for f in locales:
     s = orig = read(p)
     for a, b in SUBS:
         s = s.replace(a, b)
-    for rx, b in LOCALE_SUBS:
+    for rx, b in [(ACCOUNT, "OpenGradient"), *LOCALE_SUBS]:
         s, n = rx.subn(b, s)
         subs += n
+    if f.split(".")[0] == "en":
+        s = AN.sub(r"\1n ", s)
     if s != orig:
         write(p, s)
         files += 1
