@@ -302,9 +302,12 @@ LABEL = ("from hermes_cli.models import GHOST_ROUTE, provider_label\nfrom hermes
 def test_errors_say_who_refused(engine):
     """The engine calls an endpoint it doesn't know "custom". A chat that goes to the bridge is DreamFort's."""
     out = engine(LABEL + "import inspect, agent.conversation_loop as loop\n"
-                 "out = [label('opengradient'), provider_label('openrouter'), 'GHOST_ROUTE.set' in inspect.getsource(loop.run_conversation)]\n"
+                 "from agent.billing_links import build_billing_block\n"
+                 "url = load_config()['providers']['opengradient']['base_url']\n"
+                 "out = [label('opengradient'), provider_label('openrouter'), 'GHOST_ROUTE.set' in inspect.getsource(loop.run_conversation),\n"
+                 "       build_billing_block(provider='custom', base_url=url, model='m').provider_label]\n"
                  "GHOST_ROUTE.set('http://127.0.0.1:9/v1')\nout.append(provider_label('custom'))")
-    assert out == ["DreamFort", "OpenRouter", True, "custom"]
+    assert out == ["DreamFort", "OpenRouter", True, "DreamFort", "custom"]
 
 
 def test_the_local_models_errors_say_ollama(engine):

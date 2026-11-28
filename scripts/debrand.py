@@ -356,6 +356,11 @@ CODE_PATCHES = [
      r'    GHOST_ROUTE.set(getattr(agent, "base_url", None))  @NOTE' "\n"
      r'\1',
      "where this turn's chat goes, for its errors"),
+    ("agent/billing_links.py",
+     r'    return slug\.replace\("_", " "\)\.replace\("-", " "\)\.strip\(\)\.title\(\) or "your provider", None\n',
+     '    from hermes_cli.models import _ghost_name\n'
+     '    return _ghost_name(base) or slug.replace("_", " ").replace("-", " ").strip().title() or "your provider", None  @NOTE\n',
+     "out of credits names who said so"),
 ]
 
 # Upstream defaults ghost flips off for EVERY profile. The shipped profile sets these too; baking them
