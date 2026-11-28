@@ -327,6 +327,40 @@ CODE_PATCHES = [
      r'print\("Detached; accepted work continues at the gateway\.", file=sys\.stderr\)',
      'print("Stopped.", file=sys.stderr)  @NOTE',
      "the gateway stops what this chat started"),
+    # -- errors name who said no: the engine calls any endpoint it doesn't know "custom", and ghost has two (its bridge,
+    #    and Ollama for the local model). Each turn says where its chat goes, and the name comes from ghost's config.
+    ("hermes_cli/models.py",
+     r'(def provider_label\(provider: Optional\[str\]\) -> str:\n(?:    .*\n)*?    normalized = normalize_provider\(normalized\)\n)'
+     r'(    return _PROVIDER_LABELS\.get\(normalized, original or "OpenRouter"\)\n)',
+     r'GHOST_ROUTE = contextvars.ContextVar("ghost_route", default=None)  @NOTE' "\n"
+     r'_GHOST_NAMES = {"opengradient": "DreamFort", "ollama-local": "Ollama"}' "\n\n\n"
+     r'def _ghost_name(base_url):' "\n"
+     r'    """DreamFort or Ollama, when *base_url* is where the config sends that provider."""' "\n"
+     r'    try:' "\n"
+     r'        from hermes_cli.config import load_config' "\n"
+     r'        providers = load_config().get("providers") or {}' "\n"
+     r'    except Exception:' "\n"
+     r'        return None' "\n"
+     r'    url = str(base_url or "").rstrip("/")' "\n"
+     r'    return next((_GHOST_NAMES[name] for name, cfg in providers.items() if name in _GHOST_NAMES and isinstance(cfg, dict)' "\n"
+     r'                 and url and str(cfg.get("base_url") or "").rstrip("/") == url), None)' "\n\n\n"
+     r'\1    if normalized == "custom" and GHOST_ROUTE.get():' "\n"
+     r'        named = _ghost_name(GHOST_ROUTE.get())' "\n"
+     r'        if named:' "\n"
+     r'            return named' "\n"
+     r'\2',
+     "ghost's providers by name"),
+    ("agent/conversation_loop.py",
+     r'(    from agent\.turn_context import export_current_turn_boundary\n)',
+     r'    from hermes_cli.models import GHOST_ROUTE' "\n"
+     r'    GHOST_ROUTE.set(getattr(agent, "base_url", None))  @NOTE' "\n"
+     r'\1',
+     "where this turn's chat goes, for its errors"),
+    ("agent/billing_links.py",
+     r'    return slug\.replace\("_", " "\)\.replace\("-", " "\)\.strip\(\)\.title\(\) or "your provider", None\n',
+     '    from hermes_cli.models import _ghost_name\n'
+     '    return _ghost_name(base) or slug.replace("_", " ").replace("-", " ").strip().title() or "your provider", None  @NOTE\n',
+     "out of credits names who said so"),
 ]
 
 # Upstream defaults ghost flips off for EVERY profile. The shipped profile sets these too; baking them
