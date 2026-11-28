@@ -122,7 +122,7 @@ def main():
         requests()
         good &= check("and when it runs out again, says so", "again when asked for smaller steps" in out, out)
         code, out = run("ghost", "-z", "[[fail 402]]")
-        good &= check("no credits is said plainly, by name", "credits" in out and "DreamFort reported" in out and not requests()[0].get("billed"), out)
+        good &= check("no credits is said plainly", "DreamFort credits have run out" in out and not requests()[0].get("billed"), out)
 
         code, out = run("ghost", "sessions", "list")
         good &= check("the chat is there", code == 0 and "hello from the stand-in" in out, out)
