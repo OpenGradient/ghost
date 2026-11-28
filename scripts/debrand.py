@@ -327,6 +327,13 @@ CODE_PATCHES = [
      r'print\("Detached; accepted work continues at the gateway\.", file=sys\.stderr\)',
      'print("Stopped.", file=sys.stderr)  @NOTE',
      "the gateway stops what this chat started"),
+    # -- errors name who said no: the engine calls any endpoint it doesn't know "custom", and ghost has two.
+    ("hermes_cli/models.py",
+     r'(    normalized = normalize_provider\(normalized\)\n)(    return _PROVIDER_LABELS\.get\(normalized, original or "OpenRouter"\)\n)',
+     r'\1    if normalized == "custom":  @NOTE' "\n"
+     r'        return {"opengradient": "DreamFort", "ollama-local": "Ollama"}.get(os.environ.get("HERMES_INFERENCE_PROVIDER", ""), original)' "\n"
+     r'\2',
+     "ghost's providers by name"),
 ]
 
 # Upstream defaults ghost flips off for EVERY profile. The shipped profile sets these too; baking them

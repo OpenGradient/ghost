@@ -293,6 +293,16 @@ def test_the_engine_accepts_the_local_model(engine):
     assert engine(WINDOW + "out = window('ghost-tool:latest', 'ollama-local')", home=home) == 65536
 
 
+def test_errors_say_who_refused(engine):
+    """The engine calls an endpoint it doesn't know "custom". ghost's are DreamFort, and the local model's Ollama."""
+    out = engine("import os\nfrom agent.turn_failure_copy import provider_label_for\nout = []\n"
+                 "for p in ('opengradient', 'ollama-local'):\n"
+                 "    os.environ['HERMES_INFERENCE_PROVIDER'] = p\n"
+                 "    out.append(provider_label_for('custom'))\n"
+                 "out.append(provider_label_for('openrouter'))")
+    assert out == ["DreamFort", "Ollama", "OpenRouter"]
+
+
 def test_model_picker_offers_what_the_bridge_serves(engine):
     """And no local provider, unless ghost was installed with one."""
     out = engine("from hermes_cli.config import load_config\nout = sorted(load_config()['providers'])")
