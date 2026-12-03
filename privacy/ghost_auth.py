@@ -47,8 +47,11 @@ _cached = {}  # path -> (mtime_ns, value)
 def _read(path, parse):
     """`parse(text)` of a small file, re-read only when it changes. None when missing or unreadable."""
     try:
-        stamp = os.stat(path).st_mtime_ns
+        st = os.stat(path)
+        stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
     except OSError:
+        with _lock:
+            _cached.pop(path, None)
         return None
     with _lock:
         hit = _cached.get(path)
@@ -63,11 +66,17 @@ def _read(path, parse):
 
 def _write_private(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    os.replace(tmp, path)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    with _lock:
+        _cached.pop(path, None)
 
 
 def _bridge_key():
@@ -212,8 +221,12 @@ def balance():
 
 def forget_api_key():
     KEY_FILE.unlink(missing_ok=True)
+    with _lock:
+        _cached.pop(KEY_FILE, None)
 
 
 def log_out():
     forget_api_key()
     SESSION_FILE.unlink(missing_ok=True)
+    with _lock:
+        _cached.pop(SESSION_FILE, None)
