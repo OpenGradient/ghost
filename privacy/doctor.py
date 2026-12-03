@@ -38,6 +38,8 @@ def _asked():
     """What the bridge can reach (it, and not this shell, is what your requests go through)."""
     import http.client
     import json
+    if not launch.bridge_up():
+        return {}
     conn = http.client.HTTPConnection("127.0.0.1", launch.PORT, timeout=45)
     try:
         conn.request("GET", "/check", headers={"Authorization": f"Bearer {ghost_auth.bridge_token()}"})
