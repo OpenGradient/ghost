@@ -101,7 +101,8 @@ if ($RefreshGateway) {
   if (Launcher) {
     Write-Host "==> moving the background gateway onto the new engine"
     $start = if (Test-Path $Restart) { "--start-now" } else { "--no-start-now" }   # one you had stopped stays stopped
-    Invoke-Engine @("gateway","install","--force",$start,"--start-on-login")
+    $env:HERMES_HOME = $GhostHome
+    & (Launcher) -p uncensored gateway install --force $start --start-on-login
     if ($LASTEXITCODE -eq 0) { Remove-Item $Restart, $Refresh -ErrorAction SilentlyContinue }
     else { Write-Host "   (could not refresh it -- run: ghost gateway install --force)" }
   }

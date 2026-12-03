@@ -84,8 +84,11 @@ def _config():
 
 def _setting(config, section, key, indent=2):
     """One scalar out of config.yaml: `key` directly under `section`. (The launcher has no YAML parser.)"""
-    found = re.search(rf"(?m)^ *{section}:\n(?:(?: {{{indent},}}.*| *#.*)\n)*? {{{indent}}}{key}: *(\S+)", config)
-    return found.group(1) if found else None
+    found = re.search(rf"(?m)^ {{{max(indent - 2, 0)}}}{section}:(?: *#.*| *)\n(?:(?: {{{indent},}}.*| *#.*| *)\n)*? {{{indent}}}{key}: *(\S+)", config)
+    if not found:
+        return None
+    value = found.group(1)
+    return value[1:-1] if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"') else value
 
 
 def default_model(config):
